@@ -15,7 +15,7 @@ class AppointmentController extends Controller
     public function index()
     {
         //
-        $appointment=Auth::user()->appoinments()->with('doctor')->get();
+        $appointment=Auth::user()->appointments()->with('doctor')->get();
         return  $this->successResponse($appointment,"vos rendez-vous");
 
     }
@@ -44,9 +44,11 @@ class AppointmentController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Appointment $appointment)
+    public function show($id)
     {
-        //
+        $appointment = Auth::user()->appointments()->with('doctor')->findOrFail($id);
+
+        return $this->successResponse($appointment, 'Détails du rendez-vous');
     }
 
     /**
@@ -70,8 +72,8 @@ class AppointmentController extends Controller
      */
     public function destroy($id)
     {
-        $appoinment=Auth::user()->appoinments()->findOrFail($id);
-        $appoinment->delete();
+        $appointment=Auth::user()->appointments()->findOrFail($id);
+        $appointment->delete();
         return $this->successResponse(null,"rendez vous annule");
         //
     }
