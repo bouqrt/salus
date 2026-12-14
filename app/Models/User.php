@@ -52,7 +52,14 @@ class User extends Authenticatable
         return $this->hasMany(Symptoms::class);
     }
 
-    public function appoinments(){
+    /** @deprecated Use appointments() instead. */
+    public function appoinments()
+    {
+        return $this->appointments();
+    }
+
+    public function appointments()
+    {
         return $this->hasMany(Appointment::class);
     }
     public function healthAdvices(){
