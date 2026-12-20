@@ -31,6 +31,7 @@ return [
     */
 
     'connections' => [
+        'demo' => ['driver' => 'sqlite', 'database' => database_path('demo.sqlite'), 'foreign_key_constraints' => true],
 
         'sqlite' => [
             'driver' => 'sqlite',

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\DemoAccess;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,17 +15,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->statefulApi();
+        $middleware->web(append: [DemoAccess::class]);
+        $middleware->api(append: [DemoAccess::class]);
     })
-   ->withExceptions(function (Exceptions $exceptions) {
+    ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (NotFoundHttpException $e, Request $request) {
             if ($request->is('api/*')) {
                 return response()->json([
                     'success' => false,
-                    'errors'  => null,
-                    'message' => 'Ressource non trouvée.'
+                    'errors' => null,
+                    'message' => 'Ressource non trouvée.',
                 ], 404);
             }
         });
     })->create();
-
