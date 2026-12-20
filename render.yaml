@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: salus-patient
+    runtime: docker
+    plan: free
+    branch: feature/portfolio-modernization
+    autoDeploy: false
+    healthCheckPath: /up
+    envVars:
+      - key: SALUS_DEMO
+        value: "true"
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: PORT
+        value: "80"
