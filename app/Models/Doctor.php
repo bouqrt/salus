@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use App\Models\Appointment;
 
 class Doctor extends Model
 {
@@ -14,13 +13,15 @@ class Doctor extends Model
         'city',
         'years_of_experience',
         'consultation_price',
-        'available_days'
+        'available_days',
     ];
-      protected $casts = [
+
+    protected $casts = [
         'available_days' => 'array',
     ];
-    
-    public function appoinments(){
+
+    public function appointments()
+    {
         return $this->hasMany(Appointment::class);
     }
 }

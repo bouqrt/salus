@@ -2,77 +2,61 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Appointment;
+use App\Models\Doctor;
+use App\Services\Calendar;
 use App\Traits\ApiResponse;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+
 class AppointmentController extends Controller
 {
     use ApiResponse;
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-        $appointment=Auth::user()->appoinments()->with('doctor')->get();
-        return  $this->successResponse($appointment,"vos rendez-vous");
 
+    public function index(Request $request)
+    {
+        return $this->successResponse($request->user()->appointments()->with('doctor')->orderBy('appointment_date')->get());
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function available(Request $request, Doctor $doctor, Calendar $calendar)
     {
-        //
+        return $this->successResponse($calendar->slots($doctor, $request->user()->id));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-     public function store(Request $request) {
-        $validated = $request->validate([
-            'doctor_id' => 'required|exists:doctors,id',
-            'appointment_date' => 'required|date|after:now', 
-            'notes' => 'nullable|string'
+    public function store(Request $request, Calendar $calendar)
+    {
+        $fields = $request->validate([
+            'doctor_id' => 'required|integer|exists:doctors,id',
+            'appointment_date' => 'required|date|after:now',
+            'notes' => 'nullable|string|max:1000',
         ]);
+        $time = now()->parse($fields['appointment_date'])->setTimezone(config('app.timezone'));
+        $slots = $calendar->slots(Doctor::findOrFail($fields['doctor_id']), $request->user()->id);
+        if ($time->second || ! in_array($time->format('Y-m-d H:i'), $slots, true)) {
+            return $this->errorResponse('Ce créneau est indisponible.', [], 409);
+        }
+        try {
+            $fields['appointment_date'] = $fields['active_slot'] = $time->toDateTimeString();
+            $fields['status'] = 'confirmed';
 
-        $appointment = Auth::user()->appointments()->create($validated);
-        return $this->successResponse($appointment, "Rendez-vous réservé avec succès.", 201);
-     }
-    /**
-     * Display the specified resource.
-     */
-    public function show(Appointment $appointment)
-    {
-        //
+            return $this->successResponse($request->user()->appointments()->create($fields), 'Rendez-vous confirmé.', 201);
+        } catch (UniqueConstraintViolationException) {
+            return $this->errorResponse('Créneau déjà réservé.', [], 409);
+        }
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Appointment $appointment)
+    public function show(Request $request, $id)
     {
-        //
+        return $this->successResponse($request->user()->appointments()->with('doctor')->findOrFail($id));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Appointment $appointment)
+    public function destroy(Request $request, $id)
     {
-        //
-    }
+        $appointment = $request->user()->appointments()->findOrFail($id);
+        $changed = $request->user()->appointments()->whereKey($appointment)
+            ->where('appointment_date', '>', now())->where('status', '!=', 'cancelled')
+            ->update(['status' => 'cancelled', 'active_slot' => null]);
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy($id)
-    {
-        $appoinment=Auth::user()->appoinments()->findOrFail($id);
-        $appoinment->delete();
-        return $this->successResponse(null,"rendez vous annule");
-        //
+        return $changed ? $this->successResponse(null, 'Rendez-vous annulé.') :
+            $this->errorResponse('Ce rendez-vous ne peut plus être annulé.',[],409);
     }
 }

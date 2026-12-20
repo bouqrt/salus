@@ -1,94 +1,52 @@
 <?php
 
 namespace App\Http\Controllers;
-use App\Models\Symptoms;
-use Illuminate\Http\Request;
+
 use App\Traits\ApiResponse;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
 
 class SymptomsController extends Controller
 {
     use ApiResponse;
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+
+    private function fields(Request $request): array
     {
-        //
-        $symptoms=Auth::user()->symptoms;
-        return $this->successResponse($symptoms,"liste des symtomes recuperee");
+        return $request->validate([
+            'name' => 'required|string|max:255',
+            'severity' => 'required|in:mild,moderate,severe',
+            'description' => 'nullable|string|max:1000',
+            'date_recorded' => 'required|date|before_or_equal:now',
+            'notes' => 'nullable|string|max:1000',
+        ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function index(Request $request)
     {
-        //
+        return $this->successResponse($request->user()->symptoms()->latest('date_recorded')->get());
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        //
-        $validated=$request->validate([
-             'name' => 'required|string|max:255',
-            'severity' => 'required|in:mild,moderate,severe',
-            'description' => 'nullable|string',
-            'date_recorded' => 'required|date',
-            'notes' => 'nullable|string'
-        ]);
-        $symptom=Auth::user()->symptoms()->create($validated);
-        return $this->successResponse($symptom,"Symptom enregistrer avec succes",201);
+        return $this->successResponse($request->user()->symptoms()->create($this->fields($request)), 'Observation enregistrée.', 201);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show($id)
+    public function show(Request $request, $id)
     {
-        //
-        $symptom = Auth::user()->symptoms()->findOrFail($id);
-        return $this->successResponse($symptom, "Détails du symptôme.");
+        return $this->successResponse($request->user()->symptoms()->findOrFail($id));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(symptoms $symptoms)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, $id)
     {
-        //
-         $symptom = Auth::user()->symptoms()->findOrFail($id);
-          $validated=$request->validate([
-             'name' => 'required|string|max:255',
-            'severity' => 'required|in:mild,moderate,severe',
-            'description' => 'nullable|string',
-            'date_recorded' => 'required|date',
-            'notes' => 'nullable|string'
-        ]);
-        $symptom->update($validated);
-        return $this->successResponse($symptom,"symptome mise a jour");
+        $item = $request->user()->symptoms()->findOrFail($id);
+        $item->update($this->fields($request));
+
+        return $this->successResponse($item);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        //
-        $symptom = Auth::user()->symptoms()->findOrFail($id);
-        $symptom->delete();
-        return $this->successResponse(null,"symprome suprimme");
+        $request->user()->symptoms()->findOrFail($id)->delete();
 
+        return $this->successResponse(null, 'Observation supprimée.');
     }
 }

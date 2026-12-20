@@ -3,84 +3,31 @@
 namespace App\Http\Controllers;
 
 use App\Models\Doctor;
-use Illuminate\Http\Request;
 use App\Traits\ApiResponse;
-
+use Illuminate\Http\Request;
 
 class DoctorController extends Controller
 {
     use ApiResponse;
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+
+    public function index(Request $request)
     {
-        //
-        return $this->successResponse(Doctor::all(),"liste des medecins");
+        return $this->search($request);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function search(Request $request)
     {
-        //
+        $fields = $request->validate(['specialty' => 'nullable|string|max:100', 'city' => 'nullable|string|max:100', 'name' => 'nullable|string|max:100']);
+        $query = Doctor::orderBy('name');
+        foreach (array_filter($fields) as $field => $value) {
+            $query->where($field, 'like', '%'.$value.'%');
+        }
+
+        return $this->successResponse($query->get());
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     */
     public function show($id)
     {
-        //
-        $doctor=Doctor::findOrFail($id);
-        return $this->successResponse($doctor,"details de medecin");
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Doctor $doctor)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Doctor $doctor)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Doctor $doctor)
-    {
-        //
-    }
-
-    public function search(Request$request){
-        $query=Doctor::query();
-        if($request->has('specialty')){
-            $query->where('specialty', 'like', '%'.$request->specialty.'%');
-
-        }
-         if($request->has('city')){
-            $query->where('city', 'like', '%'.$request->city.'%');
-
-        }
-        $results=$query->get();
-        return $this->successResponse($results,"Resultats de la rechherche ");
-
+        return $this->successResponse(Doctor::findOrFail($id));
     }
 }

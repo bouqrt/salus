@@ -1,60 +1,56 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Salus
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Espace patient de démonstration réalisé par [Bouchra El Qartit](https://github.com/bouqrt). Le portail réunit la recherche de praticiens, les réservations et un journal personnel dans une interface React en français.
 
-## About Laravel
+![Tableau de bord](docs/screenshots/patient-1440.png)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Essayer le produit
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Lancer `docker compose up --build demo`, ouvrir [le portail local](http://localhost:8095) puis **Découvrir la démo**. Aucun compte personnel requis. La démo isolée contient une patiente, neuf praticiens fictifs, quatre rendez-vous et trois observations. Elle est en lecture seule. La publication en ligne reste à confirmer.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+[Annuaire](docs/screenshots/annuaire-1440.png) · [Agenda mobile](docs/screenshots/agenda-375.png) · [Journal](docs/screenshots/journal-1440.png) · [Réservation sur base de test](docs/screenshots/reservation-1440.png)
 
-## Learning Laravel
+**Usage pédagogique uniquement.** Ne pas saisir de données de santé réelles. Le journal ne fournit aucun diagnostic et ne remplace pas une consultation. L’ancien contrôleur de conseils dépend d’un service absent du dépôt. Ces routes sont désactivées par défaut et exclues de la démonstration.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Architecture
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+React 19 et Vite utilisent les réponses JSON de Laravel 12. La session du navigateur utilise Sanctum, un cookie de session et la protection CSRF. Les clients API peuvent obtenir un jeton temporaire via POST /api/login. La déconnexion révoque le jeton courant.
 
-## Laravel Sponsors
+- GET /api/doctors/search filtre par nom, spécialité et ville. La vue React filtre également le catalogue chargé et affiche six résultats par page.
+- GET /api/doctors/{doctor}/slots propose des créneaux UTC sur 21 jours selon les jours travaillés et les disponibilités du patient.
+- POST /api/appointments réserve un créneau. DELETE /api/appointments/{id} le libère en conservant une trace annulée.
+- /api/symptoms donne accès aux seules observations du compte connecté. PATCH /api/me modifie le profil.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Un utilisateur possède plusieurs observations et rendez-vous. Chaque rendez-vous appartient aussi à un praticien. Deux contraintes uniques sur active_slot empêchent un conflit de praticien ou de patient. Une annulation met cette colonne à NULL.
 
-### Premium Partners
+## Développement
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+PHP 8.2.30+, Composer 2, PDO SQLite et Node 22. Dans un terminal POSIX préparer une installation de test.
 
-## Contributing
+```sh
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Configurer DB_CONNECTION=sqlite, supprimer DB_DATABASE pour laisser Laravel utiliser le chemin par défaut, définir APP_URL=http://127.0.0.1:8000 et SANCTUM_STATEFUL_DOMAINS=127.0.0.1:8000. Conserver SALUS_DEMO=false et SALUS_ADVICE=false.
 
-## Code of Conduct
+```sh
+php artisan migrate
+php artisan db:seed --class=DoctorSeeder
+npm ci
+npm run build
+php vendor/bin/phpunit
+composer audit
+npm audit
+php artisan serve
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Pour la démo, Docker active la connexion demo, crée database/demo.sqlite et lance DemoSeeder. Le mode persistant de test utilise PostgreSQL avec `docker compose --profile persistent up --build app`, une clé stable, DB_PASSWORD et un fichier .env local. Le port local est 8096. Utiliser un proxy HTTPS et des cookies sécurisés, vérifier les origines Sanctum et sauvegarder le volume. Contrôler les conflits d’anciens rendez-vous avant migration.
 
-## Security Vulnerabilities
+## Publication et évolutions
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Importer render.yaml depuis la branche de modernisation sur Render et vérifier le plan gratuit. Le point de santé est /up. Seule la démonstration fictive est prévue pour un accès public. Les améliorations envisagées concernent les horaires propres à chaque praticien, les fuseaux horaires et les rappels. Une application clinique exigerait une revue dédiée de la sécurité et de la confidentialité.
 
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
-# Salus---AI-Health-Assistant-Platform
+[Guide d’entretien](docs/INTERVIEW_GUIDE.md)
